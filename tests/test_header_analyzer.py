@@ -1,168 +1,86 @@
-#!/usr/bin/env python3
-"""
-Email Security Header Analyzer
+"""Unit tests for Email Security Header Analyzer."""
 
-Offline analysis of email headers and authentication results.
-
-Features:
-- Sender and recipient extraction
-- Message-ID extraction
-- SPF, DKIM and DMARC result extraction
-- Authentication anomaly detection
-- JSON output
-
-No external dependencies.
-"""
-
-import argparse
-import json
-import re
+import importlib.util
+import unittest
 from email import policy
-from email.parser import BytesParser
+from email.parser import Parser
 from pathlib import Path
 
 
-AUTH_PATTERN = re.compile(
-    r"\b(spf|dkim|dmarc)\s*=\s*"
-    r"(pass|fail|softfail|neutral|none|temperror|permerror|"
-    r"policy|bestguesspass)\b",
-    re.IGNORECASE,
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_PATH = ROOT / "email-security" / "header_analyzer.py"
+
+spec = importlib.util.spec_from_file_location(
+    "header_analyzer",
+    MODULE_PATH
 )
 
-
-def extract_authentication_results(message):
-    """Extract authentication results from email headers."""
-
-    results = {
-        "spf": [],
-        "dkim": [],
-        "dmarc": [],
-    }
-
-    headers = message.get_all("Authentication-Results", [])
-
-    for header in headers:
-        header_value = str(header)
-
-        for mechanism, result in AUTH_PATTERN.findall(header_value):
-            mechanism = mechanism.lower()
-            result = result.lower()
-
-            results[mechanism].append(result)
-
-    return results
+analyzer = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(analyzer)
 
 
-def detect_anomalies(authentication):
-    """Identify potentially suspicious authentication results."""
+class TestHeaderAnalyzer(unittest.TestCase):
 
-    anomalies = []
-
-    for mechanism, results in authentication.items():
-
-        if not results:
-            anomalies.append(
-                f"No {mechanism.upper()} authentication result found"
-            )
-            continue
-
-        if "fail" in results:
-            anomalies.append(
-                f"{mechanism.upper()} authentication failure detected"
-            )
-
-        if "temperror" in results:
-            anomalies.append(
-                f"{mechanism.upper()} temporary authentication error"
-            )
-
-        if "permerror" in results:
-            anomalies.append(
-                f"{mechanism.upper()} permanent authentication error"
-            )
-
-    return anomalies
-
-
-def analyze_email(file_path):
-    """Parse an EML file and produce a structured report."""
-
-    with open(file_path, "rb") as email_file:
-        message = BytesParser(
+    def parse_headers(self, content):
+        return Parser(
             policy=policy.default
-        ).parse(email_file, headersonly=True)
+        ).parsestr(content, headersonly=True)
 
-    authentication = extract_authentication_results(message)
-
-    report = {
-        "from": str(message.get("From", "")),
-        "to": str(message.get("To", "")),
-        "subject": str(message.get("Subject", "")),
-        "message_id": str(message.get("Message-ID", "")),
-        "authentication": authentication,
-        "anomalies": detect_anomalies(authentication),
-    }
-
-    return report
-
-
-def main():
-
-    parser = argparse.ArgumentParser(
-        description="Analyze email security headers"
-    )
-
-    parser.add_argument(
-        "email_file",
-        help="Path to the EML file"
-    )
-
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output results in JSON format"
-    )
-
-    args = parser.parse_args()
-
-    file_path = Path(args.email_file)
-
-    if not file_path.is_file():
-        parser.error("Email file does not exist")
-
-    report = analyze_email(file_path)
-
-    if args.json:
-        print(json.dumps(report, indent=4))
-        return
-
-    print("\nEmail Security Header Analyzer")
-    print("=" * 40)
-
-    print(f"From: {report['from']}")
-    print(f"To: {report['to']}")
-    print(f"Subject: {report['subject']}")
-    print(f"Message-ID: {report['message_id']}")
-
-    print("\nAuthentication Results")
-
-    for mechanism, results in report["authentication"].items():
-        print(
-            f"{mechanism.upper()}: "
-            f"{', '.join(results) if results else 'Not found'}"
+    def test_spf_pass(self):
+        message = self.parse_headers(
+            "Authentication-Results: mx.example.org; "
+            "spf=pass smtp.mailfrom=example.com\n\n"
         )
 
-    print("\nPotential Anomalies")
+        results = analyzer.extract_authentication_results(message)
 
-    if report["anomalies"]:
-        for anomaly in report["anomalies"]:
-            print(f"- {anomaly}")
-    else:
-        print("No authentication anomalies identified")
+        self.assertEqual(results["spf"], ["pass"])
 
-    print("\nNote: Results are extracted from email headers.")
-    print("They are not independently verified.\n")
+    def test_dkim_failure(self):
+        message = self.parse_headers(
+            "Authentication-Results: mx.example.org; "
+            "dkim=fail header.d=example.com\n\n"
+        )
+
+        results = analyzer.extract_authentication_results(message)
+
+        self.assertEqual(results["dkim"], ["fail"])
+
+    def test_dmarc_failure_anomaly(self):
+        authentication = {
+            "spf": ["pass"],
+            "dkim": ["pass"],
+            "dmarc": ["fail"],
+        }
+
+        anomalies = analyzer.detect_anomalies(authentication)
+
+        self.assertIn(
+            "DMARC authentication failure detected",
+            anomalies
+        )
+
+    def test_missing_authentication_results(self):
+        authentication = {
+            "spf": [],
+            "dkim": [],
+            "dmarc": [],
+        }
+
+        anomalies = analyzer.detect_anomalies(authentication)
+
+        self.assertEqual(len(anomalies), 3)
+
+    def test_sample_email(self):
+        sample_path = ROOT / "examples" / "sample_email.eml"
+
+        report = analyzer.analyze_email(sample_path)
+
+        self.assertEqual(report["authentication"]["spf"], ["pass"])
+        self.assertEqual(report["authentication"]["dkim"], ["pass"])
+        self.assertEqual(report["authentication"]["dmarc"], ["pass"])
+        self.assertEqual(report["anomalies"], [])
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()
