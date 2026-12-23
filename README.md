@@ -28,6 +28,40 @@ Features:
 - Export structured JSON reports
 - Operate without external Python dependencies
 
+### TLS Security Analyzer
+
+A lightweight Python utility for inspecting HTTPS TLS connections.
+
+Features:
+
+- TLS protocol version identification
+- Negotiated cipher suite inspection
+- Certificate subject and issuer extraction
+- Certificate expiration monitoring
+- Certificate chain and hostname validation
+- Structured JSON reporting
+
+Usage:
+
+    python network-security/tls_analyzer.py example.com
+
+Custom port:
+
+    python network-security/tls_analyzer.py example.com --port 8443
+
+The analyzer uses Python's standard SSL library and requires
+no additional dependencies.
+
+It validates the certificate using the system trust store
+and hostname verification.
+
+Limitations:
+
+- Only the negotiated TLS configuration is inspected.
+- It does not enumerate all supported protocols or cipher suites.
+- It is not a vulnerability scanner.
+- It does not replace a comprehensive TLS security assessment.
+
 ## Requirements
 
 - Python 3.10 or newer
