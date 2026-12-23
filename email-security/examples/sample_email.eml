@@ -1,0 +1,19 @@
+From: "Security Test" <security@example.com>
+To: analyst@example.org
+Subject: Email Authentication Test
+Date: Wed, 23 Dec 2026 10:00:00 +0100
+Message-ID: <security-test-001@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Authentication-Results: mx.example.org;
+ spf=pass smtp.mailfrom=example.com;
+ dkim=pass header.d=example.com;
+ dmarc=pass header.from=example.com
+Received: from mail.example.com (mail.example.com [192.0.2.10])
+ by mx.example.org with ESMTP;
+ Wed, 23 Dec 2026 10:00:00 +0100
+
+This is a synthetic email used to test the
+Security Engineering Toolkit.
+
+No real email infrastructure is involved.
