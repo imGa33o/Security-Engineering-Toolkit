@@ -55,6 +55,27 @@ no additional dependencies.
 It validates the certificate using the system trust store
 and hostname verification.
 
+Error reporting:
+
+When the connection or certificate validation fails, the analyzer
+prints a JSON report with an `error_type` field and exits with a
+dedicated exit code:
+
+| Exit code | `error_type`            | Meaning                                         |
+|-----------|-------------------------|-------------------------------------------------|
+| 0         | -                       | Connection established and certificate valid    |
+| 1         | `tls_error`, `certificate_validation_failed`, `error` | Other TLS or validation error |
+| 2         | `certificate_expired`   | Certificate has expired                         |
+| 3         | `hostname_mismatch`     | Certificate does not match the hostname         |
+| 4         | `untrusted_certificate` | Unknown CA, self-signed or incomplete chain     |
+| 5         | `network_error`         | DNS failure, timeout or connection refused      |
+
+For network errors, `certificate_validation` is reported as
+`not_performed`, since no certificate was evaluated.
+
+Untrusted certificate results depend on the trust store of the
+Python installation running the tool.
+
 Limitations:
 
 - Only the negotiated TLS configuration is inspected.
@@ -93,8 +114,9 @@ Run the automated test suite:
 
     python -m unittest discover -s tests -v
 
-The test suite covers authentication result extraction,
-failure detection, missing results, and sample email analysis.
+The test suite is fully offline. It covers email authentication
+result extraction, failure detection, sample email analysis,
+TLS analysis (using mocks) and TLS error classification.
 
 ## Security Considerations
 
@@ -119,7 +141,7 @@ Planned improvements include:
 - SPF and DKIM alignment analysis
 - DMARC policy interpretation
 - SMTP routing analysis
-- TLS configuration inspection
+- TLS certificate expiry monitoring for multiple hosts
 - Reusable Microsoft Defender XDR KQL queries
 - Security troubleshooting documentation
 
