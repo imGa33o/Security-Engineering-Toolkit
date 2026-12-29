@@ -26,7 +26,7 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m compileall -q email-security tests
+          python -m compileall -q email-security network-security tests
 
       - name: Run unit tests
         run: |
